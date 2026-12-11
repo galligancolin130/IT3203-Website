@@ -1,158 +1,47 @@
-// Cybersecurity quiz for IT 3203 Milestone 2.
-// Answers are stored here so the same grading logic works for every question.
-const questions = [
-    {
-        "type": "radio",
-        "answer": "Computers, networks, and information",
-        "question": "What does cybersecurity mainly protect?"
-    },
-    {
-        "type": "radio",
-        "answer": "A fake email asking for your password",
-        "question": "Which is an example of phishing?"
-    },
-    {
-        "type": "text",
-        "answer": "malware",
-        "question": "What is harmful software called?"
-    },
-    {
-        "type": "radio",
-        "answer": "T7!qP2#vL9",
-        "question": "Which password is usually strongest?"
-    },
-    {
-        "type": "checkbox",
-        "answer": [
-            "Use multifactor authentication",
-            "Use strong, unique passwords"
-        ],
-        "question": "Which actions help protect online accounts? Select all that apply."
-    },
-    {
-        "type": "text",
-        "answer": "encryption",
-        "question": "What is the process of turning readable data into coded data called?"
-    },
-    {
-        "type": "radio",
-        "answer": "Filter network traffic",
-        "question": "What is one purpose of a firewall?"
-    },
-    {
-        "type": "radio",
-        "answer": "They can fix security weaknesses",
-        "question": "Why are software updates important?"
-    },
-    {
-        "type": "radio",
-        "answer": "To recover files if data is lost",
-        "question": "What is the main reason to back up important files?"
-    },
-    {
-        "type": "text",
-        "answer": "authentication",
-        "question": "What is checking a user\u2019s identity called?"
+/* IT 3203 Project Milestone #3 | Colin Galligan
+   Quiz scoring and countdown are kept in this external JavaScript file. */
+document.addEventListener("DOMContentLoaded", () => {
+  const form = document.getElementById("quiz-form");
+  if (!form) return; // Other pages use the shared file but do not contain the quiz.
+  const timerDisplay = document.getElementById("timer");
+  const results = document.getElementById("quiz-results");
+  const answerKey = { q1:"a", q2:"b", q3:"malware", q4:"c", q5:["a","b"], q6:"encryption", q7:"a", q8:"a", q9:"a", q10:"authentication" };
+  const questionText = [
+    "What does cybersecurity mainly protect?", "Which is an example of phishing?",
+    "What is harmful software called?", "Which password is generally strongest?",
+    "Which actions help protect online accounts?", "What is the process of turning readable data into coded data called?",
+    "What is one purpose of a firewall?", "Why are software updates important?",
+    "What is the main reason to back up important files?", "What is checking a user's identity called?"
+  ];
+  let seconds = 600;
+  let startedAt = Date.now();
+  let interval = null;
+  let submitted = false;
+  const formatTime = value => `${Math.floor(value / 60)}:${String(value % 60).padStart(2,"0")}`;
+  const updateTimer = () => { timerDisplay.textContent = formatTime(seconds); };
+  const startTimer = () => {
+    clearInterval(interval); seconds = 600; startedAt = Date.now(); submitted = false; updateTimer();
+    interval = setInterval(() => { seconds -= 1; updateTimer(); if (seconds <= 0) submitQuiz(true); }, 1000);
+  };
+  const selected = name => Array.from(form.querySelectorAll(`[name="${name}"]:checked`)).map(el => el.value);
+  const submitQuiz = timedOut => {
+    if (submitted) return; submitted = true; clearInterval(interval);
+    let score = 0; const lines = [];
+    for (let i = 1; i <= 10; i++) {
+      const key = `q${i}`; let correct = false;
+      if (Array.isArray(answerKey[key])) { const values = selected(key).sort(); correct = JSON.stringify(values) === JSON.stringify([...answerKey[key]].sort()); }
+      else if (["q3","q6","q10"].includes(key)) { const field = form.elements[key]; correct = field.value.trim().toLowerCase() === answerKey[key]; }
+      else { correct = selected(key)[0] === answerKey[key]; }
+      if (correct) score += 10;
+      lines.push(`<p><strong>${i}. ${questionText[i-1]}</strong><br>${correct ? "Correct — 10/10 points" : "Incorrect — 0/10 points"}</p>`);
     }
-];
-const form = document.getElementById('quiz-form');
-const results = document.getElementById('results');
-const timer = document.getElementById('timer');
-const submitButton = document.getElementById('submit-button');
-const totalSeconds = 600;
-let startedAt = Date.now();
-let timerId;
-let submitted = false;
-
-// Ignore capitalization and extra spaces for typed answers.
-function normalize(value) {
-    return value.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-function formatTime(seconds) {
-    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-}
-function elapsedSeconds() {
-    return Math.min(totalSeconds, Math.floor((Date.now() - startedAt) / 1000));
-}
-function updateTimer() {
-    if (submitted) return;
-    const remaining = Math.max(0, totalSeconds - elapsedSeconds());
-    timer.textContent = formatTime(remaining);
-    timer.classList.toggle('warning', remaining <= 60);
-    if (remaining === 0) gradeQuiz();
-}
-function getAnswer(number, type) {
-    if (type === 'text') return form.elements['q' + number].value;
-    return Array.from(form.querySelectorAll('input[name="q' + number + '"]:checked')).map(input => input.value);
-}
-function isCorrect(given, expected, type) {
-    if (type === 'text') return normalize(given) === normalize(expected);
-    if (type === 'radio') return given.length === 1 && given[0] === expected;
-    return given.length === expected.length && expected.every(answer => given.includes(answer));
-}
-// Use textContent for user answers so typed HTML cannot be inserted into the page.
-function addLine(parent, text, className) {
-    const line = document.createElement('p');
-    line.textContent = text;
-    if (className) line.className = className;
-    parent.appendChild(line);
-}
-function gradeQuiz() {
-    if (submitted) return;
-    submitted = true;
-    clearInterval(timerId);
-    const spent = elapsedSeconds();
-    let correctCount = 0;
-    const details = [];
-    questions.forEach((question, index) => {
-        const answer = getAnswer(index + 1, question.type);
-        const correct = isCorrect(answer, question.answer, question.type);
-        if (correct) correctCount++;
-        details.push({ question, answer, correct });
-    });
-    const score = correctCount * 10;
-    results.replaceChildren();
-    const heading = document.createElement('h2');
-    heading.textContent = score >= 70 ? 'Result: PASS' : 'Result: FAIL';
-    heading.className = score >= 70 ? 'correct' : 'incorrect';
-    results.appendChild(heading);
-    addLine(results, 'Total score: ' + score + '/100 (' + correctCount + '/10 correct)');
-    addLine(results, 'Time spent: ' + formatTime(spent));
-    details.forEach((item, index) => {
-        const section = document.createElement('div');
-        section.className = 'result-item';
-        addLine(section, (index + 1) + '. ' + item.question.question);
-        addLine(section, (item.correct ? 'Correct' : 'Incorrect') + ' — ' + (item.correct ? 10 : 0) + '/10 points', item.correct ? 'correct' : 'incorrect');
-        const response = Array.isArray(item.answer) ? item.answer.join(', ') : item.answer;
-        addLine(section, 'Your answer: ' + (response || 'No answer'));
-        const expected = Array.isArray(item.question.answer) ? item.question.answer.join(', ') : item.question.answer;
-        addLine(section, 'Correct answer: ' + expected);
-        results.appendChild(section);
-    });
-    results.hidden = false;
-    form.querySelectorAll('input').forEach(input => input.disabled = true);
-    submitButton.disabled = true;
-    timer.textContent = '0:00' === formatTime(totalSeconds - spent) ? '0:00' : formatTime(totalSeconds - spent);
-    results.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-form.addEventListener('submit', function(event) {
-    event.preventDefault();
-    gradeQuiz();
+    const elapsed = Math.min(600, Math.floor((Date.now() - startedAt) / 1000));
+    document.getElementById("result-heading").textContent = score >= 70 ? "Result: PASS" : "Result: TRY AGAIN";
+    document.getElementById("score-line").textContent = `Total score: ${score}/100 (${score/10}/10 correct). ${timedOut ? "Time expired. " : ""}${score >= 70 ? "You passed!" : "You did not reach the 70-point passing score."}`;
+    document.getElementById("time-line").textContent = `Time spent: ${formatTime(elapsed)}`;
+    document.getElementById("feedback").innerHTML = lines.join(""); results.hidden = false; results.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+  form.addEventListener("submit", event => { event.preventDefault(); submitQuiz(false); });
+  document.getElementById("retake-quiz").addEventListener("click", () => { form.reset(); results.hidden = true; startTimer(); });
+  startTimer();
 });
-// Reset all inputs, results, and the timer for another attempt.
-document.getElementById('reset-button').addEventListener('click', function() {
-    clearInterval(timerId);
-    form.querySelectorAll('input').forEach(input => input.disabled = false);
-    form.reset();
-    results.replaceChildren();
-    results.hidden = true;
-    submitted = false;
-    submitButton.disabled = false;
-    startedAt = Date.now();
-    timer.classList.remove('warning');
-    updateTimer();
-    timerId = setInterval(updateTimer, 250);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-});
-updateTimer();
-timerId = setInterval(updateTimer, 250);
